@@ -1,4 +1,4 @@
-# Public/ViewOps.ps1 — Freeze panes, sheet visibility, outline/grouping
+﻿# Public/ViewOps.ps1 — Freeze panes, sheet visibility, outline/grouping
 
 function Set-ExcelFreezePane {
     <#
@@ -32,7 +32,7 @@ function Set-ExcelFreezePane {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $ws.Activate()
@@ -79,7 +79,7 @@ function Get-ExcelFreezePane {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $ws.Activate()
@@ -118,7 +118,7 @@ function Set-ExcelSheetVisibility {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $visMap = @{
@@ -155,7 +155,7 @@ function Get-ExcelSheetVisibility {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     $visLabels = @{
         -1 = 'visible'
@@ -209,7 +209,7 @@ function Set-ExcelGrouping {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $rng    = $ws.Range($Range)
@@ -267,7 +267,7 @@ function Set-ExcelOutlineLevel {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     if ($null -ne $SummaryBelow) {

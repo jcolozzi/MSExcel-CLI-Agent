@@ -63,7 +63,7 @@ Get-ExcelRange -WorkbookPath $wb -SheetName "Data" -Range "A1:E100" -AsJson
 # Inspect values and formulas
 Find-ExcelValue -WorkbookPath $wb -SheetName "Data" -SearchText "Error" -AsJson
 Invoke-ExcelEvaluate -WorkbookPath $wb -SheetName "Data" -Expression "AVERAGE(B2:B100)" -AsJson
-Invoke-ExcelFunction -WorkbookPath $wb -FunctionName "SUM" -Args @(1, 2, 3) -AsJson
+Invoke-ExcelFunction -WorkbookPath $wb -FunctionName "SUM" -Arguments @(1, 2, 3) -AsJson
 
 # Shape and clean data
 Remove-ExcelDuplicates -WorkbookPath $wb -SheetName "Data" -Range "A1:D100" -AsJson

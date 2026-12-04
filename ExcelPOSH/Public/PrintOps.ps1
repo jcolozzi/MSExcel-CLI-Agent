@@ -1,4 +1,4 @@
-# Public/PrintOps.ps1 — Page setup, print area, PDF export
+﻿# Public/PrintOps.ps1 — Page setup, print area, PDF export
 
 function Set-ExcelPageSetup {
     <#
@@ -66,7 +66,7 @@ function Set-ExcelPageSetup {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $ps  = $ws.PageSetup
 
@@ -181,7 +181,7 @@ function Get-ExcelPageSetup {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $ps  = $ws.PageSetup
 
@@ -242,7 +242,7 @@ function Export-ExcelToPdf {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     $qualityMap = @{ 'standard' = 0; 'minimum' = 1 }
     $qualityConst = $qualityMap[$Quality]
@@ -299,7 +299,7 @@ function Send-ExcelPrint {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
 
     $from       = if ($PSBoundParameters.ContainsKey('FromPage')) { $FromPage } else { [System.Reflection.Missing]::Value }
     $to         = if ($PSBoundParameters.ContainsKey('ToPage'))   { $ToPage }   else { [System.Reflection.Missing]::Value }

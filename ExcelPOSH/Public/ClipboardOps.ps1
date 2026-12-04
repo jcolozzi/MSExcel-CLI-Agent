@@ -1,4 +1,4 @@
-# Public/ClipboardOps.ps1 — Copy/paste ranges and find & replace
+﻿# Public/ClipboardOps.ps1 — Copy/paste ranges and find & replace
 
 function Copy-ExcelRange {
     <#
@@ -36,7 +36,7 @@ function Copy-ExcelRange {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $srcRng = $ws.Range($SourceRange)
@@ -94,19 +94,20 @@ function Update-ExcelValue {
     .EXAMPLE
         Update-ExcelValue -WorkbookPath "C:\data.xlsx" -SheetName "Sheet1" -SearchText "old" -ReplaceText "new" -Range "A1:D50" -MatchCase -AsJson
     #>
-    [CmdletBinding()]
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
     param(
         [Parameter(Mandatory)][string]$WorkbookPath,
         [Parameter(Mandatory)][string]$SheetName,
         [Parameter(Mandatory)][string]$SearchText,
         [Parameter(Mandatory)][string]$ReplaceText,
         [string]$Range,
+        [ValidateSet('part','whole')]
+        [string]$LookAt = 'part',
         [switch]$MatchCase,
         [switch]$AsJson
     )
 
-    $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $rng = if ([string]::IsNullOrWhiteSpace($Range)) {
@@ -115,20 +116,29 @@ function Update-ExcelValue {
         $ws.Range($Range)
     }
 
-    $rng.Replace(
+    $rangeAddr = $rng.Address($false, $false)
+    if (-not $PSCmdlet.ShouldProcess("$SheetName!$rangeAddr in $WorkbookPath", "Replace '$SearchText' with '$ReplaceText'")) {
+        return
+    }
+
+    # xlWhole=1, xlPart=2 (explicit so persisted Find/Replace dialog settings never leak in)
+    $lookAtConst = if ($LookAt -eq 'whole') { 1 } else { 2 }
+    $null = $rng.Replace(
         $SearchText,
         $ReplaceText,
+        $lookAtConst,
         [System.Reflection.Missing]::Value,
-        [System.Reflection.Missing]::Value,
-        $MatchCase.IsPresent
+        $MatchCase.IsPresent,
+        $false,
+        $false,
+        $false
     )
-
-    $rangeAddr = $rng.Address($false, $false)
 
     $result = @{
         status      = 'replaced'
         searchText  = $SearchText
         replaceText = $ReplaceText
+        lookAt      = $LookAt
         range       = $rangeAddr
     }
     Format-ExcelOutput -Data $result -AsJson:$AsJson
@@ -166,7 +176,7 @@ function Move-ExcelRange {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $srcRng = $ws.Range($SourceRange)

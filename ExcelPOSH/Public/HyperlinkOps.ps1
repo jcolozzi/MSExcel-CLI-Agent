@@ -1,4 +1,4 @@
-# Public/HyperlinkOps.ps1 — Hyperlink operations
+﻿# Public/HyperlinkOps.ps1 — Hyperlink operations
 
 function Set-ExcelHyperlink {
     <#
@@ -36,7 +36,7 @@ function Set-ExcelHyperlink {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $missing = [System.Reflection.Missing]::Value
@@ -81,7 +81,7 @@ function Get-ExcelHyperlink {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     if ([string]::IsNullOrWhiteSpace($Range)) {
@@ -133,7 +133,7 @@ function Remove-ExcelHyperlink {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $ws.Range($Range).Hyperlinks.Delete()

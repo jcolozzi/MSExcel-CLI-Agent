@@ -1,4 +1,4 @@
-# Private/Session.ps1 — COM session management helpers
+﻿# Private/Session.ps1 — COM session management helpers
 
 function Get-RunningComApp {
     <#
@@ -24,8 +24,16 @@ function Get-RunningComApp {
         return $app
     }
     catch [System.Management.Automation.MethodException] {
-        # .NET Core / PS7 — GetActiveObject does not exist
-        Write-Verbose "Get-RunningComApp: [Marshal]::GetActiveObject unavailable (PowerShell $($PSVersionTable.PSVersion)) — will create new instance."
+        # .NET Core / PS7 — fall back to Win32 ole32/oleaut32 P/Invoke
+        try {
+            $app = [ExcelPoshNative]::GetActive($ProgId)
+            if ($null -ne $app) {
+                Write-Verbose "Get-RunningComApp: attached to existing $ProgId instance via P/Invoke."
+                return $app
+            }
+        } catch {
+            Write-Verbose "Get-RunningComApp: P/Invoke GetActiveObject failed — $($_.Exception.Message)"
+        }
         return $null
     }
     catch {
@@ -94,13 +102,17 @@ function Connect-ExcelWorkbook {
     .SYNOPSIS
         Internal: ensure Excel COM is running and the requested workbook is open.
         Returns the COM Application object.
-        Tries to attach to an already-running Excel instance (GetObject-first)
-        before creating a new one, to prevent duplicate instances.
+        Launches a dedicated Excel instance by default (OwnsApp=$true) so user
+        workbooks are never touched; pass -AttachToRunning to opt in to adopting
+        an already-running Excel instance. Never silently closes other workbooks.
     #>
     param(
         [Parameter(Mandatory)]
         [string]$WorkbookPath,
-        [switch]$ForceNewInstance
+        [switch]$AttachToRunning,
+        [switch]$ForceNewInstance,
+        [switch]$ReadOnly,
+        [switch]$EnableMacros
     )
 
     $resolved = [System.IO.Path]::GetFullPath($WorkbookPath)
@@ -112,92 +124,106 @@ function Connect-ExcelWorkbook {
             $script:ExcelSession.App          = $null
             $script:ExcelSession.WorkbookPath = $null
             $script:ExcelSession.OwnsApp      = $false
+            $script:ExcelSession.Opened.Clear()
             Clear-ExcelCaches
         }
     }
 
-    # Acquire Excel instance if needed (GetObject-first, then New-Object)
+    # Acquire Excel instance if needed (dedicated instance by default; opt-in attach)
     if ($null -eq $script:ExcelSession.App) {
         $adopted = $false
 
-        # Try to attach to an existing Excel instance via the ROT
-        if (-not $ForceNewInstance) {
+        if ($AttachToRunning -and -not $ForceNewInstance) {
             $existing = Get-RunningComApp -ProgId 'Excel.Application' -ProcessName 'EXCEL'
             if ($null -ne $existing) {
-                Write-Verbose 'Adopting existing Excel instance'
+                Write-Verbose 'Adopting existing Excel instance (-AttachToRunning)'
                 $script:ExcelSession.App     = $existing
                 $script:ExcelSession.OwnsApp = $false
                 $adopted = $true
-                $script:ExcelSession.App.DisplayAlerts = $false
+                try { $script:ExcelSession.App.DisplayAlerts = $false } catch {}
                 Set-ExcelVisibleBestEffort -Visible $true
                 Write-Verbose 'Adopted existing Excel instance OK'
             }
         }
 
-        # Fall back to creating a new instance
         if (-not $adopted) {
-            Write-Verbose 'Launching Excel.Application...'
+            Write-Verbose 'Launching dedicated Excel.Application...'
             try {
                 $script:ExcelSession.App = New-Object -ComObject 'Excel.Application'
             } catch {
                 throw "Failed to create Excel.Application COM object. Is Microsoft Excel installed? Error: $_"
             }
             $script:ExcelSession.OwnsApp = $true
-            $script:ExcelSession.App.DisplayAlerts = $false
+            try { $script:ExcelSession.App.DisplayAlerts = $false } catch {}
+            try {
+                $script:ExcelSession.App.AutomationSecurity = if ($EnableMacros) { 1 } else { $script:ExcelSession.AutomationSecurity }
+            } catch {}
+            try { $script:ExcelSession.App.EnableEvents = [bool]$script:ExcelSession.EnableEvents } catch {}
             Set-ExcelVisibleBestEffort -Visible $true
             Write-Verbose 'Excel launched OK'
         }
+    } elseif ($EnableMacros) {
+        try { $script:ExcelSession.App.AutomationSecurity = 1 } catch {}
     }
 
-    # Switch workbook if needed
-    if ($script:ExcelSession.WorkbookPath -ne $resolved) {
+    # Check if the requested workbook is already open in this instance (case-insensitive)
+    $alreadyOpen = $false
+    try {
+        foreach ($wb in $script:ExcelSession.App.Workbooks) {
+            if ($wb.FullName -ieq $resolved) {
+                Write-Verbose "Workbook already open in this instance: $resolved"
+                $alreadyOpen = $true
+                break
+            }
+        }
+    } catch {
+        Write-Verbose "Error checking open workbooks: $_"
+    }
+
+    # Open workbook if not already open — never close other open workbooks!
+    if (-not $alreadyOpen) {
         if (-not (Test-Path -LiteralPath $resolved -PathType Leaf)) {
             throw "Workbook file not found: $resolved"
         }
-
-        # Check if the workbook is already open in this instance
-        $alreadyOpen = $false
+        Write-Verbose "Opening workbook: $resolved (ReadOnly=$ReadOnly)"
         try {
-            foreach ($wb in $script:ExcelSession.App.Workbooks) {
-                if ($wb.FullName -eq $resolved) {
-                    Write-Verbose "Workbook already open in this instance: $resolved"
-                    $alreadyOpen = $true
-                    break
-                }
-            }
-        } catch {
-            Write-Verbose "Error checking open workbooks: $_"
-        }
-
-        # Close previous workbook (only if it's different from the one we're opening)
-        if (-not $alreadyOpen -and $null -ne $script:ExcelSession.WorkbookPath) {
-            Write-Verbose "Closing previous workbook: $($script:ExcelSession.WorkbookPath)"
-            try {
-                $wb = $script:ExcelSession.App.Workbooks | Where-Object {
-                    $_.FullName -eq $script:ExcelSession.WorkbookPath
-                }
-                if ($null -ne $wb) {
-                    $wb.Close($false)  # don't save changes on switch
-                }
-            } catch {
-                Write-Verbose "Error closing previous workbook: $_"
-            }
-        }
-
-        # Open workbook if not already open
-        if (-not $alreadyOpen) {
-            Write-Verbose "Opening workbook: $resolved"
-            try {
+            if ($ReadOnly) {
+                # UpdateLinks = 0 (no link update), ReadOnly = $true
+                $null = $script:ExcelSession.App.Workbooks.Open($resolved, 0, $true)
+            } else {
                 $null = $script:ExcelSession.App.Workbooks.Open($resolved)
-            } catch {
-                throw "Failed to open workbook '$resolved': $_"
             }
+            [void]$script:ExcelSession.Opened.Add($resolved)
+        } catch {
+            throw "Failed to open workbook '$resolved': $_"
         }
-
-        $script:ExcelSession.WorkbookPath = $resolved
-        Clear-ExcelCaches
-        Write-Verbose "Workbook opened: $resolved"
     }
 
+    $script:ExcelSession.WorkbookPath = $resolved
+    Clear-ExcelCaches
     return $script:ExcelSession.App
+}
+
+function Get-ExcelWorkbookObject {
+    <#
+    .SYNOPSIS
+        Internal: ensure the requested workbook is open and return its exact COM
+        Workbook object (never relying on $app.ActiveWorkbook).
+    #>
+    param(
+        [Parameter(Mandatory)]
+        [string]$WorkbookPath,
+        [switch]$ReadOnly,
+        [switch]$EnableMacros,
+        [switch]$AttachToRunning
+    )
+
+    $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath -ReadOnly:$ReadOnly -EnableMacros:$EnableMacros -AttachToRunning:$AttachToRunning
+    $resolved = [System.IO.Path]::GetFullPath($WorkbookPath)
+    foreach ($wb in $app.Workbooks) {
+        if ($wb.FullName -ieq $resolved) {
+            return $wb
+        }
+    }
+    throw "Workbook '$resolved' is not open in the current Excel session."
 }

@@ -1,4 +1,4 @@
-# Public/ImageShapeOps.ps1 — Images, shapes, and graphic objects
+﻿# Public/ImageShapeOps.ps1 — Images, shapes, and graphic objects
 
 function Add-ExcelImage {
     <#
@@ -36,7 +36,7 @@ function Add-ExcelImage {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     if (-not (Test-Path $ImagePath)) {
@@ -96,7 +96,7 @@ function Get-ExcelShape {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $typeNames = @{
@@ -192,7 +192,7 @@ function Remove-ExcelShape {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $shape = $ws.Shapes.Item($ShapeName)

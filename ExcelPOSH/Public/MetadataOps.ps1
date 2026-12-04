@@ -1,4 +1,4 @@
-# Public/MetadataOps.ps1 — Document properties, connections, protection, comments, tips
+﻿# Public/MetadataOps.ps1 — Document properties, connections, protection, comments, tips
 
 function Get-ExcelDocumentProperty {
     <#
@@ -26,7 +26,7 @@ function Get-ExcelDocumentProperty {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     $propCollection = if ($Custom) { $wb.CustomDocumentProperties } else { $wb.BuiltinDocumentProperties }
 
@@ -101,7 +101,7 @@ function Set-ExcelDocumentProperty {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     if ($Custom) {
         # Try to update existing, add if not found
@@ -148,7 +148,7 @@ function Get-ExcelConnection {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     $connections = @()
     foreach ($conn in $wb.Connections) {
@@ -201,7 +201,7 @@ function Get-ExcelProtection {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     if ([string]::IsNullOrWhiteSpace($SheetName)) {
         # Workbook-level protection
@@ -255,7 +255,7 @@ function Set-ExcelProtection {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     $action = if ($Unprotect) { 'unprotected' } else { 'protected' }
 
@@ -308,7 +308,7 @@ function Get-ExcelComment {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $comments = @()
@@ -374,7 +374,7 @@ function Set-ExcelComment {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $cell = $ws.Range($Range)
 
@@ -466,7 +466,7 @@ function Add-ExcelThreadedComment {
     )
 
     $app  = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws   = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws   = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $cell = $ws.Range($Range)
 
     try {
@@ -509,7 +509,7 @@ function Get-ExcelThreadedComment {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
 
     $comments = @()
     try {
@@ -576,7 +576,7 @@ function Add-ExcelThreadedCommentReply {
     )
 
     $app  = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws   = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws   = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $cell = $ws.Range($Range)
 
     try {
@@ -624,7 +624,7 @@ function Remove-ExcelThreadedComment {
     )
 
     $app  = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws   = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws   = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $cell = $ws.Range($Range)
 
     try {

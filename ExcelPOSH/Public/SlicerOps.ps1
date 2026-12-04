@@ -1,4 +1,4 @@
-# Public/SlicerOps.ps1 — Slicers and Timelines (Workbook.SlicerCaches) automation
+﻿# Public/SlicerOps.ps1 — Slicers and Timelines (Workbook.SlicerCaches) automation
 # Slicer/timeline COM APIs are fragile and version-dependent; all COM is wrapped in try/catch
 # and returns status='unsupported' on failure rather than throwing.
 
@@ -40,7 +40,7 @@ function New-ExcelSlicer {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     try {
@@ -91,7 +91,7 @@ function Get-ExcelSlicer {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $out = @()
@@ -160,7 +160,7 @@ function Set-ExcelSlicer {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $cache   = $wb.SlicerCaches.Item($Name)
@@ -209,7 +209,7 @@ function Remove-ExcelSlicer {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $wb.SlicerCaches.Item($Name).Delete()
@@ -261,7 +261,7 @@ function New-ExcelTimeline {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     try {
@@ -312,7 +312,7 @@ function Set-ExcelTimelineRange {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $cache = $wb.SlicerCaches.Item($Name)

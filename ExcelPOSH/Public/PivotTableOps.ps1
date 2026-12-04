@@ -1,4 +1,4 @@
-# Public/PivotTableOps.ps1 — PivotTable create, query, refresh
+﻿# Public/PivotTableOps.ps1 — PivotTable create, query, refresh
 
 function New-ExcelPivotTable {
     <#
@@ -45,7 +45,7 @@ function New-ExcelPivotTable {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $sourceRangeObj = $ws.Range($SourceRange)
@@ -147,7 +147,7 @@ function Get-ExcelPivotTable {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $pivotTables = @()
@@ -246,7 +246,7 @@ function Update-ExcelPivotTable {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $refreshed = 0
@@ -296,7 +296,7 @@ function Set-ExcelPivotField {
     )
 
     $app   = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws    = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws    = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $pvt   = $ws.PivotTables($PivotTableName)
     $field = $pvt.PivotFields($FieldName)
 
@@ -342,7 +342,7 @@ function Add-ExcelPivotCalculatedField {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $pvt = $ws.PivotTables($PivotTableName)
 
     $pvt.CalculatedFields.Add($Name, $Formula) | Out-Null

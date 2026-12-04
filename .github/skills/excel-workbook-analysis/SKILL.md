@@ -64,7 +64,7 @@ Common techniques include:
 Useful ExcelPOSH commands:
 ```powershell
 Invoke-ExcelEvaluate -WorkbookPath $wb -SheetName "Data" -Expression "AVERAGE(B2:B100)" -AsJson
-Invoke-ExcelFunction -WorkbookPath $wb -FunctionName "SUM" -Args @(1, 2, 3) -AsJson
+Invoke-ExcelFunction -WorkbookPath $wb -FunctionName "SUM" -Arguments @(1, 2, 3) -AsJson
 Invoke-ExcelCalculate -WorkbookPath $wb -SheetName "Data" -AsJson
 ```
 

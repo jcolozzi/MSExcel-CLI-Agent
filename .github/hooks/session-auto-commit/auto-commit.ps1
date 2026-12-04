@@ -1,9 +1,16 @@
 #!/usr/bin/env pwsh
 
 # Session Auto-Commit Hook (PowerShell)
-# Automatically commits and pushes changes when a Copilot session ends
+# Opt-in local commit-only hook (never pushes automatically).
+# Set AUTO_COMMIT=true to enable.
 
 $ErrorActionPreference = 'Stop'
+
+# Opt-in only: do nothing unless AUTO_COMMIT=true
+if ($env:AUTO_COMMIT -ine 'true') {
+    Write-Output "Auto-commit skipped (set AUTO_COMMIT=true to enable)"
+    exit 0
+}
 
 # Check if SKIP_AUTO_COMMIT is set
 if ($env:SKIP_AUTO_COMMIT -ieq 'true') {
@@ -30,30 +37,31 @@ if ([string]::IsNullOrWhiteSpace(($status -join "`n"))) {
     exit 0
 }
 
-Write-Output "Auto-committing changes from Copilot session..."
+Write-Output "Auto-committing changes from Copilot session (local only)..."
 
-# Stage all changes
+# Stage all changes (respecting .gitignore)
 git add -A
 if ($LASTEXITCODE -ne 0) {
     Write-Output "Staging changes failed"
     exit 0
 }
 
-# Create timestamped commit
+# Refuse to commit spreadsheet/data/PDF binaries if any were force-staged
+$staged = git diff --cached --name-only
+$blocked = @($staged | Where-Object { $_ -match '\.(xlsx|xlsm|xlsb|xls|csv|pdf)$' -and $_ -ne 'misc/ExcelGraph-Sample.xlsm' })
+if ($blocked.Count -gt 0) {
+    Write-Output "Auto-commit aborted: spreadsheet/data files detected in staging ($($blocked -join ', '))"
+    git reset HEAD -- $blocked *> $null
+    exit 0
+}
+
+# Create timestamped commit (runs git hooks — no --no-verify, no auto-push)
 $timestamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
-git commit -m "auto-commit: $timestamp" --no-verify 2>$null
+git commit -m "auto-commit: $timestamp" 2>$null
 if ($LASTEXITCODE -ne 0) {
     Write-Output "Commit failed"
     exit 0
 }
 
-# Attempt to push
-git push 2>$null
-if ($LASTEXITCODE -eq 0) {
-    Write-Output "Changes committed and pushed successfully"
-}
-else {
-    Write-Output "Push failed - changes committed locally"
-}
-
+Write-Output "Changes committed locally (push manually when ready)"
 exit 0

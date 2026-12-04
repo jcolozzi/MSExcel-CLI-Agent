@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Excel-POSH — PowerShell Excel Workbook Automation
 
@@ -20,6 +20,37 @@
     Requires: Windows + Microsoft Excel (Microsoft 365)
     PowerShell: 5.1+ or PowerShell 7+
 #>
+
+# ═══════════════════════════════════════════════════════════════════════════
+# NATIVE INTEROP (Win32 API via C# Add-Type)
+# ═══════════════════════════════════════════════════════════════════════════
+
+if (-not ([System.Management.Automation.PSTypeName]'ExcelPoshNative').Type) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public class ExcelPoshNative
+{
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [DllImport("ole32.dll")]
+    public static extern int CLSIDFromProgID([MarshalAs(UnmanagedType.LPWStr)] string progId, out Guid clsid);
+
+    [DllImport("oleaut32.dll")]
+    public static extern int GetActiveObject(ref Guid rclsid, IntPtr reserved, [MarshalAs(UnmanagedType.IUnknown)] out object ppunk);
+
+    public static object GetActive(string progId)
+    {
+        Guid clsid;
+        if (CLSIDFromProgID(progId, out clsid) != 0) return null;
+        object obj;
+        return GetActiveObject(ref clsid, IntPtr.Zero, out obj) == 0 ? obj : null;
+    }
+}
+'@
+}
 
 # ═══════════════════════════════════════════════════════════════════════════
 # CONSTANTS & TYPE MAPS
@@ -103,17 +134,32 @@ $script:XL_PATTERN = @{
     gray25 = -4124  # xlGray25
 }
 
-# ListObject totals calculation
+# ListObject totals calculation (XlTotalsCalculation enum)
 $script:XL_TOTALS_CALC = @{
-    none      = 0    # xlTotalsCalculationNone
-    average   = 2    # xlTotalsCalculationAverage
-    count     = 3    # xlTotalsCalculationCount
-    countnums = 4    # xlTotalsCalculationCountNums
-    max       = 6    # xlTotalsCalculationMax
-    min       = 5    # xlTotalsCalculationMin
-    sum       = 109  # xlTotalsCalculationSum
-    stddev    = 7    # xlTotalsCalculationStdDev
-    var       = 8    # xlTotalsCalculationVar
+    none      = 0  # xlTotalsCalculationNone
+    sum       = 1  # xlTotalsCalculationSum
+    average   = 2  # xlTotalsCalculationAverage
+    count     = 3  # xlTotalsCalculationCount
+    countnums = 4  # xlTotalsCalculationCountNums
+    min       = 5  # xlTotalsCalculationMin
+    max       = 6  # xlTotalsCalculationMax
+    stddev    = 7  # xlTotalsCalculationStdDev
+    var       = 8  # xlTotalsCalculationVar
+    custom    = 9  # xlTotalsCalculationCustom
+}
+
+# Excel COM CVErr integer codes → canonical error strings
+$script:XL_CVERR = @{
+    (-2146826288) = '#NULL!'
+    (-2146826281) = '#DIV/0!'
+    (-2146826273) = '#VALUE!'
+    (-2146826265) = '#REF!'
+    (-2146826259) = '#NAME?'
+    (-2146826252) = '#NUM!'
+    (-2146826246) = '#N/A'
+    (-2146826245) = '#GETTING_DATA'
+    (-2146826238) = '#CALC!'
+    (-2146826236) = '#SPILL!'
 }
 
 # Sort order
@@ -274,9 +320,12 @@ $script:XL_SLICER_SORT = @{
 # ═══════════════════════════════════════════════════════════════════════════
 
 $script:ExcelSession = @{
-    App          = $null   # COM Excel.Application object
-    WorkbookPath = $null   # Currently open workbook path (resolved)
-    OwnsApp      = $false  # $true when we created the COM instance; controls Quit() on exit
+    App                = $null   # COM Excel.Application object
+    WorkbookPath       = $null   # Most recently accessed workbook path (resolved)
+    OwnsApp            = $false  # $true when we created the COM instance; controls Quit() on exit
+    Opened             = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    AutomationSecurity = 3       # 3=ForceDisable (default safe), 2=ByUI, 1=Low (macros enabled)
+    EnableEvents       = $false  # $false by default so Worksheet_Change does not fire unexpectedly
 }
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -294,8 +343,15 @@ foreach ($file in (Get-ChildItem -Path "$PSScriptRoot\Public\*.ps1" -ErrorAction
 }
 
 # ═══════════════════════════════════════════════════════════════════════════
-# CLEANUP ON EXIT
+# CLEANUP ON MODULE REMOVE / EXIT
 # ═══════════════════════════════════════════════════════════════════════════
+
+$ExecutionContext.SessionState.Module.OnRemove = {
+    Close-ExcelWorkbook -Discard
+    Get-EventSubscriber -SourceIdentifier 'PowerShell.Exiting' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Action.Module -and $_.Action.Module.Name -eq 'ExcelPOSH' } |
+        Unregister-Event -ErrorAction SilentlyContinue
+}
 
 Register-EngineEvent -SourceIdentifier PowerShell.Exiting -Action {
     if ($null -ne $script:ExcelSession -and $null -ne $script:ExcelSession.App) {
@@ -311,6 +367,7 @@ Register-EngineEvent -SourceIdentifier PowerShell.Exiting -Action {
         $script:ExcelSession.App          = $null
         $script:ExcelSession.WorkbookPath = $null
         $script:ExcelSession.OwnsApp      = $false
+        $script:ExcelSession.Opened.Clear()
     }
 } | Out-Null
 

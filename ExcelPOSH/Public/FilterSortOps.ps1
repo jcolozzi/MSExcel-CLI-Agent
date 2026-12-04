@@ -1,4 +1,4 @@
-# Public/FilterSortOps.ps1 — AutoFilter and sorting operations
+﻿# Public/FilterSortOps.ps1 — AutoFilter and sorting operations
 
 function Set-ExcelAutoFilter {
     <#
@@ -38,7 +38,7 @@ function Set-ExcelAutoFilter {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     if ([string]::IsNullOrWhiteSpace($Range)) {
@@ -99,7 +99,7 @@ function Remove-ExcelAutoFilter {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     if ($ws.AutoFilterMode) {
@@ -154,7 +154,7 @@ function Sort-ExcelRange {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $rng = $ws.Range($Range)
@@ -214,7 +214,7 @@ function Get-ExcelAutoFilter {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $active      = $ws.AutoFilterMode
@@ -272,7 +272,7 @@ function Remove-ExcelDuplicates {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
     $headerVal = if ($HasHeader) { [int]$script:XL_YES_NO_GUESS.yes } else { [int]$script:XL_YES_NO_GUESS.no }
@@ -314,7 +314,7 @@ function Invoke-ExcelAdvancedFilter {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
     $actionVal = [int]$script:XL_FILTER_ACTION[$Action.ToLower()]
@@ -379,7 +379,7 @@ function Add-ExcelSubtotal {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
     $fn = [int]$script:XL_CONSOLIDATION_FN[$Function.ToLower()]

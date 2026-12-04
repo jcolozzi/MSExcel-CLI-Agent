@@ -1,4 +1,4 @@
-# Public/FormattingOps.ps1 — Cell formatting: font, color, borders, number format, alignment
+﻿# Public/FormattingOps.ps1 — Cell formatting: font, color, borders, number format, alignment
 
 function Set-ExcelCellFormat {
     <#
@@ -61,7 +61,7 @@ function Set-ExcelCellFormat {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
@@ -146,7 +146,7 @@ function Set-ExcelNumberFormat {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
@@ -187,7 +187,7 @@ function Set-ExcelColumnWidth {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     # Build column range
@@ -240,7 +240,7 @@ function Set-ExcelRowHeight {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $rowRange = $ws.Rows.Item($Row)
@@ -297,7 +297,7 @@ function Set-ExcelAlignment {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
@@ -357,7 +357,7 @@ function Merge-ExcelRange {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
     $app.DisplayAlerts = $false
@@ -391,7 +391,7 @@ function Split-ExcelRange {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
     $rng.UnMerge()
@@ -442,7 +442,7 @@ function New-ExcelStyle {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     # Replace existing style with the same name
     try { $wb.Styles.Item($Name).Delete() } catch {}
@@ -493,7 +493,7 @@ function Set-ExcelRangeStyle {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
     $rng.Style = $StyleName
@@ -527,7 +527,7 @@ function Get-ExcelStyle {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     $styles = @()
     foreach ($s in $wb.Styles) {

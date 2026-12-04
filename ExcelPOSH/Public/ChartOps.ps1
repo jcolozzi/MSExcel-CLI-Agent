@@ -1,4 +1,4 @@
-# Public/ChartOps.ps1 — Chart creation, modification, and export
+﻿# Public/ChartOps.ps1 — Chart creation, modification, and export
 
 function New-ExcelChart {
     [CmdletBinding()]
@@ -17,7 +17,7 @@ function New-ExcelChart {
         [switch]$AsJson
     )
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $typeMap = @{
@@ -71,7 +71,7 @@ function Get-ExcelChart {
         [switch]$AsJson
     )
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $charts = @()
@@ -131,7 +131,7 @@ function Set-ExcelChart {
         [switch]$AsJson
     )
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $typeMap = @{
@@ -206,7 +206,7 @@ function Export-ExcelChart {
         [switch]$AsJson
     )
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $co    = $ws.ChartObjects($ChartName)
@@ -257,7 +257,7 @@ function Set-ExcelChartSeries {
     )
 
     $app    = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws     = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws     = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $chart  = $ws.ChartObjects($ChartName).Chart
     $series = $chart.SeriesCollection($SeriesIndex)
 
@@ -305,7 +305,7 @@ function Set-ExcelChartAxis {
     )
 
     $app   = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws    = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws    = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $chart = $ws.ChartObjects($ChartName).Chart
 
     $axType  = [int]$script:XL_AXIS_TYPE[$AxisType.ToLower()]
@@ -347,7 +347,7 @@ function Set-ExcelChartLegend {
     )
 
     $app   = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws    = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws    = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $chart = $ws.ChartObjects($ChartName).Chart
 
     $chart.HasLegend = $Show
@@ -390,7 +390,7 @@ function Set-ExcelChartDataLabels {
     )
 
     $app    = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws     = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws     = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $chart  = $ws.ChartObjects($ChartName).Chart
     $series = $chart.SeriesCollection($SeriesIndex)
 

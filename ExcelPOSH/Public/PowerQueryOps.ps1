@@ -1,4 +1,4 @@
-# Public/PowerQueryOps.ps1 — Power Query (Get & Transform) automation via Workbook.Queries
+﻿# Public/PowerQueryOps.ps1 — Power Query (Get & Transform) automation via Workbook.Queries
 # Requires Excel 2016+ (Workbook.Queries collection). Queries are authored as M formula strings.
 
 function Get-ExcelPowerQuery {
@@ -28,7 +28,7 @@ function Get-ExcelPowerQuery {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $queries = @()
@@ -85,7 +85,7 @@ function New-ExcelPowerQuery {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         if ([string]::IsNullOrWhiteSpace($Description)) {
@@ -137,7 +137,7 @@ function Set-ExcelPowerQuery {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $q = $wb.Queries.Item($Name)
@@ -189,7 +189,7 @@ function Remove-ExcelPowerQuery {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $wb.Queries.Item($Name).Delete()
@@ -237,7 +237,7 @@ function Update-ExcelPowerQuery {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         if (-not $All -and -not [string]::IsNullOrWhiteSpace($Name)) {
@@ -291,7 +291,7 @@ function Import-ExcelPowerQueryToTable {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     try {

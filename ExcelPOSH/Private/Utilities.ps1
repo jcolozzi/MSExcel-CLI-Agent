@@ -1,4 +1,4 @@
-# Private/Utilities.ps1 — Value conversion and output formatting
+﻿# Private/Utilities.ps1 — Value conversion and output formatting
 
 function ConvertTo-ExcelSafeValue {
     <#
@@ -12,8 +12,10 @@ function ConvertTo-ExcelSafeValue {
     if ($Value -is [System.DateTime])   { return $Value.ToString('o') }  # ISO 8601
     if ($Value -is [decimal])           { return [double]$Value }
     if ($Value -is [byte[]])            { return "<binary $($Value.Length) bytes>" }
-    # Handle COM error values (e.g. #N/A, #VALUE!)
-    if ($Value -is [int] -and $Value -eq -2146826246) { return '#N/A' }
+    # Handle COM CVErr error values (#DIV/0!, #N/A, #VALUE!, #REF!, #NAME?, #NUM!, #NULL!, #SPILL!, #CALC!, #GETTING_DATA)
+    if ($Value -is [int] -and $null -ne $script:XL_CVERR -and $script:XL_CVERR.ContainsKey($Value)) {
+        return $script:XL_CVERR[$Value]
+    }
     return $Value
 }
 
