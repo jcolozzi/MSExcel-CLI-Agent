@@ -1,4 +1,4 @@
-# Public/GraphOps.ps1 — Excel workbook dependency + data-relationship graph export
+﻿# Public/GraphOps.ps1 — Excel workbook dependency + data-relationship graph export
 
 # ── xlConnectionType (subset) ──
 $script:XL_CONNECTION_TYPE = @{

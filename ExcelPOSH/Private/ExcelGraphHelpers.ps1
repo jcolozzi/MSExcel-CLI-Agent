@@ -1,4 +1,4 @@
-# Private/ExcelGraphHelpers.ps1 — Graph analysis helpers for Export-ExcelGraph
+﻿# Private/ExcelGraphHelpers.ps1 — Graph analysis helpers for Export-ExcelGraph
 #
 # Ported from AccessPOSH/Private/GraphHelpers.ps1 and adapted for the Excel object model.
 # All functions operate on a per-invocation $GraphState hashtable (no $script: pollution),

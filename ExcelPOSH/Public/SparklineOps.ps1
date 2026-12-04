@@ -1,4 +1,4 @@
-# Public/SparklineOps.ps1 — Sparkline creation, query, and removal
+﻿# Public/SparklineOps.ps1 — Sparkline creation, query, and removal
 
 function Add-ExcelSparkline {
     [CmdletBinding()]
@@ -18,7 +18,7 @@ function Add-ExcelSparkline {
         [switch]$AsJson
     )
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $typeMap = @{ line = 1; column = 2; winloss = 3 }
@@ -52,7 +52,7 @@ function Get-ExcelSparkline {
         [switch]$AsJson
     )
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     if ($CellAddress) {
@@ -117,7 +117,7 @@ function Remove-ExcelSparkline {
         [switch]$AsJson
     )
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $range = $ws.Range($CellAddress)

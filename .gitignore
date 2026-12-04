@@ -7,5 +7,17 @@ todo.md
 _smoke_probe.ps1
 _smoke_probe2.ps1
 
+# Spreadsheets, exports, graphs, logs, and tasks (protect against accidental data/PHI commits)
+*.xlsx
+*.xlsm
+*.xlsb
+*.xls
+*.csv
+*.pdf
+excel-graph-out/
+logs/
+tasks/
+!misc/ExcelGraph-Sample.xlsm
+
 # Local graph sample builder (the generated sample + graph output are committed; the builder is not)
 misc/Build-ExcelGraphSample.ps1

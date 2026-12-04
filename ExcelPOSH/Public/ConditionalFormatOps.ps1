@@ -1,4 +1,4 @@
-# Public/ConditionalFormatOps.ps1 — Conditional formatting rules
+﻿# Public/ConditionalFormatOps.ps1 — Conditional formatting rules
 
 function Add-ExcelConditionalFormat {
     <#
@@ -55,7 +55,7 @@ function Add-ExcelConditionalFormat {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
@@ -166,7 +166,7 @@ function Get-ExcelConditionalFormat {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $rng = if ([string]::IsNullOrWhiteSpace($Range)) {
@@ -236,7 +236,7 @@ function Remove-ExcelConditionalFormat {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
@@ -281,7 +281,7 @@ function Clear-ExcelConditionalFormat {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     $ws.Cells.FormatConditions.Delete()

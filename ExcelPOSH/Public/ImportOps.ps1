@@ -1,4 +1,4 @@
-# Public/ImportOps.ps1 — CSV and text file import
+﻿# Public/ImportOps.ps1 — CSV and text file import
 
 function Import-ExcelCsv {
     [CmdletBinding()]
@@ -16,7 +16,7 @@ function Import-ExcelCsv {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     if (-not (Test-Path $CsvPath)) {
@@ -82,7 +82,7 @@ function Import-ExcelText {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     if (-not (Test-Path $TextPath)) {
@@ -164,7 +164,7 @@ function Split-ExcelColumn {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
     $dataType = [int]$script:XL_TEXT_PARSE_TYPE[$ParseType.ToLower()]
@@ -231,7 +231,7 @@ function Import-ExcelRecordset {
     )
 
     $app  = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws   = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws   = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $cell = $ws.Range($Destination)
 
     $conn = $null

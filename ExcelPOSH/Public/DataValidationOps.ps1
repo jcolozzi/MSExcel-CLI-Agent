@@ -1,4 +1,4 @@
-# Public/DataValidationOps.ps1 — Data validation rules
+﻿# Public/DataValidationOps.ps1 — Data validation rules
 
 function Set-ExcelDataValidation {
     <#
@@ -57,7 +57,7 @@ function Set-ExcelDataValidation {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
@@ -147,7 +147,7 @@ function Get-ExcelDataValidation {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
@@ -204,7 +204,7 @@ function Remove-ExcelDataValidation {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 

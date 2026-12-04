@@ -1,4 +1,4 @@
-# Public/StructuralOps.ps1 — Insert and delete rows/columns
+﻿# Public/StructuralOps.ps1 — Insert and delete rows/columns
 
 function Add-ExcelRow {
     <#
@@ -27,7 +27,7 @@ function Add-ExcelRow {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
 
     $ws.Rows.Item($Row).Resize($Count).Insert([int]$script:XL_INSERT_SHIFT.down)
 
@@ -67,7 +67,7 @@ function Remove-ExcelRow {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
 
     $ws.Rows.Item($Row).Resize($Count).Delete([int]$script:XL_DELETE_SHIFT.up)
 
@@ -107,7 +107,7 @@ function Add-ExcelColumn {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
 
     $ws.Columns.Item($Column).Resize([System.Reflection.Missing]::Value, $Count).Insert([int]$script:XL_INSERT_SHIFT.right)
 
@@ -147,7 +147,7 @@ function Remove-ExcelColumn {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
 
     $ws.Columns.Item($Column).Resize([System.Reflection.Missing]::Value, $Count).Delete([int]$script:XL_DELETE_SHIFT.left)
 

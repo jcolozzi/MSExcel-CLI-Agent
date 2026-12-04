@@ -1,4 +1,4 @@
-# Public/DataModelOps.ps1 — Power Pivot / Data Model (Workbook.Model) automation
+﻿# Public/DataModelOps.ps1 — Power Pivot / Data Model (Workbook.Model) automation
 # Requires Excel with Power Pivot / Data Model support. The Workbook.Model object may not
 # exist on all editions; read/refresh paths return status='unsupported' when it is absent.
 
@@ -24,7 +24,7 @@ function Get-ExcelDataModel {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $model = $wb.Model
@@ -96,7 +96,7 @@ function Add-ExcelModelMeasure {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $model = $wb.Model
@@ -155,7 +155,7 @@ function Remove-ExcelModelMeasure {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $found = $false
@@ -222,7 +222,7 @@ function Add-ExcelModelRelationship {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $model = $wb.Model
@@ -264,7 +264,7 @@ function Update-ExcelDataModel {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $wb.Model.Refresh()

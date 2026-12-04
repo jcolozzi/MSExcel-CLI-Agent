@@ -1,4 +1,4 @@
-# Public/DataConnection.ps1 — Workbook data connection refresh / add / remove
+﻿# Public/DataConnection.ps1 — Workbook data connection refresh / add / remove
 
 function Update-ExcelDataConnection {
     <#
@@ -30,7 +30,7 @@ function Update-ExcelDataConnection {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         if (-not $All -and -not [string]::IsNullOrWhiteSpace($Name)) {
@@ -77,7 +77,7 @@ function Remove-ExcelDataConnection {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $wb.Connections.Item($Name).Delete()
@@ -134,7 +134,7 @@ function New-ExcelDataConnection {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     try {
         $cmdMap = @{ Cube = 1; Sql = 2; Table = 3; Default = 4; List = 5 }

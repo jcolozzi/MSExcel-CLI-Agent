@@ -1,4 +1,4 @@
-# Public/GraphQueryOps.ps1 — Query a previously-generated Excel workbook graph
+﻿# Public/GraphQueryOps.ps1 — Query a previously-generated Excel workbook graph
 
 function Import-ExcelGraph {
     <#

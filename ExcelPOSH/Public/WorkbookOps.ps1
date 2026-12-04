@@ -1,4 +1,4 @@
-# Public/WorkbookOps.ps1 — Workbook lifecycle: open, close, new, save, info, repair, copy
+﻿# Public/WorkbookOps.ps1 — Workbook lifecycle: open, close, new, save, info, repair, copy
 
 function Open-ExcelWorkbook {
     <#
@@ -14,11 +14,13 @@ function Open-ExcelWorkbook {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$WorkbookPath,
+        [switch]$ReadOnly,
+        [switch]$EnableMacros,
+        [switch]$AttachToRunning,
         [switch]$AsJson
     )
 
-    $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath -ReadOnly:$ReadOnly -EnableMacros:$EnableMacros -AttachToRunning:$AttachToRunning
 
     $result = @{
         status       = 'ok'
@@ -26,6 +28,7 @@ function Open-ExcelWorkbook {
         path         = $wb.FullName
         sheetCount   = $wb.Worksheets.Count
         activeSheet  = $wb.ActiveSheet.Name
+        readOnly     = $wb.ReadOnly
     }
     Format-ExcelOutput -Data $result -AsJson:$AsJson
 }
@@ -33,48 +36,95 @@ function Open-ExcelWorkbook {
 function Close-ExcelWorkbook {
     <#
     .SYNOPSIS
-        Close the Excel COM session and release the file lock.
+        Close workbooks opened by ExcelPOSH and release the COM session.
     .DESCRIPTION
-        Closes the current workbook, quits Excel, releases COM objects.
-        Safe to call even if no session is open.
+        Closes only workbooks opened by this module. Refuses to discard unsaved
+        changes unless -Discard is specified. Quits Excel (with PID cleanup) only
+        when ExcelPOSH launched the Excel instance (OwnsApp=$true); adopted user
+        instances are released without closing the user's workbooks or window.
+    .PARAMETER Discard
+        Close workbooks with unsaved changes without saving.
     .EXAMPLE
         Close-ExcelWorkbook
+    .EXAMPLE
+        Close-ExcelWorkbook -Discard
     #>
     [CmdletBinding()]
-    param()
+    param(
+        [switch]$Discard
+    )
 
     if ($null -ne $script:ExcelSession.App) {
         Write-Verbose 'Closing Excel...'
+        $ownsApp = [bool]$script:ExcelSession.OwnsApp
 
-        try {
-            $script:ExcelSession.App.DisplayAlerts = $false
-        } catch {}
-
-        # Close all open workbooks without saving
+        # Check for unsaved changes in workbooks we opened before closing anything
+        $toClose = [System.Collections.Generic.List[object]]::new()
         try {
             foreach ($wb in @($script:ExcelSession.App.Workbooks)) {
-                try { $wb.Close($false) } catch {}
+                $wbPath = $null
+                try { $wbPath = $wb.FullName } catch {}
+                if ($wbPath -and $script:ExcelSession.Opened.Contains($wbPath)) {
+                    if (-not $Discard -and -not $wb.Saved) {
+                        throw "Unsaved changes in '$wbPath'. Call Save-ExcelWorkbook first, or call Close-ExcelWorkbook -Discard to close without saving."
+                    }
+                    $toClose.Add($wb)
+                }
             }
         } catch {
-            Write-Verbose "Error closing workbooks: $_"
+            if ($_.Exception.Message -like 'Unsaved changes in*') { throw }
+            Write-Verbose "Error inspecting open workbooks: $_"
         }
 
-        try {
-            $script:ExcelSession.App.Quit()
-            Write-Verbose 'Excel quit OK'
-        } catch {
-            Write-Verbose "Error quitting Excel: $_"
+        # Capture PID before releasing COM (only used if we own the instance)
+        $excelPid = $null
+        if ($ownsApp) {
+            try {
+                $hwnd = Get-ExcelHwnd -App $script:ExcelSession.App
+                [uint32]$procId = 0
+                $null = [ExcelPoshNative]::GetWindowThreadProcessId([IntPtr]::new($hwnd), [ref]$procId)
+                if ($procId -gt 0) { $excelPid = [int]$procId }
+            } catch {}
         }
 
-        # Brief wait then force-kill if needed
-        Start-Sleep -Milliseconds 500
+        try { $script:ExcelSession.App.DisplayAlerts = $false } catch {}
+
+        # Close only workbooks we opened
+        foreach ($wb in $toClose) {
+            try { $wb.Close($false) } catch {}
+        }
+
+        if ($ownsApp) {
+            try { $script:ExcelSession.App.ScreenUpdating = $true } catch {}
+            try { $script:ExcelSession.App.EnableEvents = $true } catch {}
+            try {
+                $script:ExcelSession.App.Quit()
+                Write-Verbose 'Excel quit OK'
+            } catch {
+                Write-Verbose "Error quitting Excel: $_"
+            }
+        } else {
+            Write-Verbose 'Releasing adopted Excel instance without quitting user window.'
+        }
+
         try {
             [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($script:ExcelSession.App)
         } catch {}
 
         $script:ExcelSession.App          = $null
         $script:ExcelSession.WorkbookPath = $null
+        $script:ExcelSession.OwnsApp      = $false
+        $script:ExcelSession.Opened.Clear()
         Clear-ExcelCaches
+
+        if ($ownsApp -and $null -ne $excelPid) {
+            Start-Sleep -Milliseconds 500
+            $proc = Get-Process -Id $excelPid -ErrorAction SilentlyContinue
+            if ($null -ne $proc -and -not $proc.HasExited) {
+                Write-Verbose "Excel process $excelPid still alive after Quit — terminating"
+                Stop-Process -Id $excelPid -Force -ErrorAction SilentlyContinue
+            }
+        }
         Write-Verbose 'Excel closed OK'
     }
 }
@@ -115,7 +165,10 @@ function New-ExcelWorkbook {
     # Launch Excel if needed
     if ($null -eq $script:ExcelSession.App) {
         $script:ExcelSession.App = New-Object -ComObject 'Excel.Application'
-        $script:ExcelSession.App.DisplayAlerts = $false
+        $script:ExcelSession.OwnsApp = $true
+        try { $script:ExcelSession.App.DisplayAlerts = $false } catch {}
+        try { $script:ExcelSession.App.AutomationSecurity = $script:ExcelSession.AutomationSecurity } catch {}
+        try { $script:ExcelSession.App.EnableEvents = [bool]$script:ExcelSession.EnableEvents } catch {}
         Set-ExcelVisibleBestEffort -Visible $true
     }
 
@@ -148,6 +201,7 @@ function New-ExcelWorkbook {
 
     $wb.SaveAs($resolved, $fmt)
     $script:ExcelSession.WorkbookPath = $resolved
+    [void]$script:ExcelSession.Opened.Add($resolved)
 
     $result = @{
         status     = 'created'
@@ -180,8 +234,7 @@ function Save-ExcelWorkbook {
         [switch]$AsJson
     )
 
-    $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     if ([string]::IsNullOrWhiteSpace($SaveAsPath)) {
         $wb.Save()
@@ -196,6 +249,7 @@ function Save-ExcelWorkbook {
         }
         $wb.SaveAs($resolvedNew, $fmt)
         $script:ExcelSession.WorkbookPath = $resolvedNew
+        [void]$script:ExcelSession.Opened.Add($resolvedNew)
         $result = @{ status = 'saved_as'; path = $resolvedNew; format = $ext }
     }
     Format-ExcelOutput -Data $result -AsJson:$AsJson
@@ -218,8 +272,7 @@ function Get-ExcelWorkbookInfo {
         [switch]$AsJson
     )
 
-    $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     $sheets = @()
     foreach ($ws in $wb.Worksheets) {
@@ -246,9 +299,12 @@ function Get-ExcelWorkbookInfo {
 function Repair-ExcelWorkbook {
     <#
     .SYNOPSIS
-        Open a workbook with the CorruptLoad option to attempt repair.
+        Open a workbook with CorruptLoad = xlRepairFile (1) to attempt repair.
+        Creates a timestamped backup copy first unless -NoBackup is specified.
     .PARAMETER WorkbookPath
         Path to the workbook to repair.
+    .PARAMETER NoBackup
+        Skip creating a backup copy before repairing.
     .PARAMETER AsJson
         Return JSON string instead of PSCustomObject.
     .EXAMPLE
@@ -257,6 +313,7 @@ function Repair-ExcelWorkbook {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$WorkbookPath,
+        [switch]$NoBackup,
         [switch]$AsJson
     )
 
@@ -265,40 +322,59 @@ function Repair-ExcelWorkbook {
         throw "Workbook file not found: $resolved"
     }
 
-    # Close existing if open
-    if ($null -ne $script:ExcelSession.App -and $script:ExcelSession.WorkbookPath -eq $resolved) {
+    # Close existing handle for this workbook if already open in session
+    if ($null -ne $script:ExcelSession.App) {
         try {
-            $script:ExcelSession.App.ActiveWorkbook.Close($false)
+            foreach ($openWb in @($script:ExcelSession.App.Workbooks)) {
+                if ($openWb.FullName -ieq $resolved) {
+                    $openWb.Close($false)
+                    [void]$script:ExcelSession.Opened.Remove($resolved)
+                    break
+                }
+            }
         } catch {}
-        $script:ExcelSession.WorkbookPath = $null
     }
 
-    # Launch Excel if needed
+    $backupPath = $null
+    if (-not $NoBackup) {
+        $dir   = [System.IO.Path]::GetDirectoryName($resolved)
+        $base  = [System.IO.Path]::GetFileNameWithoutExtension($resolved)
+        $ext   = [System.IO.Path]::GetExtension($resolved)
+        $stamp = (Get-Date).ToString('yyyyMMdd_HHmmss')
+        $backupPath = Join-Path $dir "${base}_backup_${stamp}${ext}"
+        Copy-Item -LiteralPath $resolved -Destination $backupPath -Force
+    }
+
+    # Launch dedicated Excel if needed
     if ($null -eq $script:ExcelSession.App -or -not (Test-ExcelAlive)) {
         $script:ExcelSession.App = New-Object -ComObject 'Excel.Application'
-        $script:ExcelSession.App.DisplayAlerts = $false
+        $script:ExcelSession.OwnsApp = $true
+        try { $script:ExcelSession.App.DisplayAlerts = $false } catch {}
+        try { $script:ExcelSession.App.AutomationSecurity = $script:ExcelSession.AutomationSecurity } catch {}
+        try { $script:ExcelSession.App.EnableEvents = [bool]$script:ExcelSession.EnableEvents } catch {}
         Set-ExcelVisibleBestEffort -Visible $true
     }
 
     $app = $script:ExcelSession.App
-    # xlRepairFile = 2
-    $null = $app.Workbooks.Open($resolved, [System.Reflection.Missing]::Value,
+    # XlCorruptLoad: 0=xlNormalLoad, 1=xlRepairFile, 2=xlExtractData
+    $wb = $app.Workbooks.Open($resolved, [System.Reflection.Missing]::Value,
         [System.Reflection.Missing]::Value, [System.Reflection.Missing]::Value,
         [System.Reflection.Missing]::Value, [System.Reflection.Missing]::Value,
         [System.Reflection.Missing]::Value, [System.Reflection.Missing]::Value,
         [System.Reflection.Missing]::Value, [System.Reflection.Missing]::Value,
         [System.Reflection.Missing]::Value, [System.Reflection.Missing]::Value,
         [System.Reflection.Missing]::Value, [System.Reflection.Missing]::Value,
-        2)  # CorruptLoad = xlRepairFile
+        1)  # CorruptLoad = xlRepairFile
 
     $script:ExcelSession.WorkbookPath = $resolved
-    $wb = $app.ActiveWorkbook
+    [void]$script:ExcelSession.Opened.Add($resolved)
 
     $result = @{
         status     = 'repaired'
         path       = $wb.FullName
         sheetCount = $wb.Worksheets.Count
     }
+    if ($backupPath) { $result['backupPath'] = $backupPath }
     Format-ExcelOutput -Data $result -AsJson:$AsJson
 }
 
@@ -363,7 +439,7 @@ function Invoke-ExcelMacro {
         [switch]$AsJson
     )
 
-    $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
+    $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath -EnableMacros
 
     # Build argument list: macro name + up to 30 args
     $runArgs = @($MacroName) + @($Arguments)

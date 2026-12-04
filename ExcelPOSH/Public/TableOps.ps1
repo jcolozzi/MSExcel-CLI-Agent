@@ -1,4 +1,4 @@
-# Public/TableOps.ps1 — ListObject (Table) operations
+﻿# Public/TableOps.ps1 — ListObject (Table) operations
 
 function Get-ExcelTable {
     <#
@@ -23,7 +23,7 @@ function Get-ExcelTable {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     $tables = @()
     $sheetsToSearch = if ([string]::IsNullOrWhiteSpace($SheetName)) {
@@ -90,7 +90,7 @@ function New-ExcelTable {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
@@ -136,7 +136,7 @@ function Remove-ExcelTable {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $lo  = $ws.ListObjects.Item($TableName)
 
@@ -182,7 +182,7 @@ function Resize-ExcelTable {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $lo  = $ws.ListObjects.Item($TableName)
 
@@ -226,7 +226,7 @@ function Get-ExcelTableData {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $lo  = $ws.ListObjects.Item($TableName)
 
@@ -300,7 +300,7 @@ function Add-ExcelTableRow {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $lo  = $ws.ListObjects.Item($TableName)
 
@@ -358,7 +358,7 @@ function Remove-ExcelTableRow {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $lo  = $ws.ListObjects.Item($TableName)
 
@@ -413,7 +413,7 @@ function Get-ExcelTableColumn {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $lo  = $ws.ListObjects.Item($TableName)
 
@@ -496,7 +496,7 @@ function Set-ExcelTableTotals {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $lo  = $ws.ListObjects.Item($TableName)
 

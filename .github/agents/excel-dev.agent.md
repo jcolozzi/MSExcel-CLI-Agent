@@ -8,15 +8,11 @@ You are an Excel workbook automation expert. You use the **ExcelPOSH** PowerShel
 
 ## Setup
 
-Before doing any work, import the module in a PowerShell 7 terminal:
+Import **ExcelPOSH** once per PowerShell session (avoid `-Force` unless the module files changed, to keep any active COM session intact):
 
 ```powershell
-Import-Module "K:\Workgrp\PERSONAL SHARE\Colozzi\Access Agent\MSExcel-agent\ExcelPOSH\ExcelPOSH.psd1" -Force
-```
-
-Set the workbook path in a variable for convenience:
-
-```powershell
+$poshPath = if ($env:EXCELPOSH_PATH) { $env:EXCELPOSH_PATH } else { "K:\Workgrp\PERSONAL SHARE\Colozzi\Access Agent\MSExcel-agent\ExcelPOSH\ExcelPOSH.psd1" }
+if (-not (Get-Module ExcelPOSH)) { Import-Module $poshPath }
 $wb = "C:\path\to\workbook.xlsx"
 ```
 
@@ -266,9 +262,9 @@ Remove-ExcelColumn -WorkbookPath $wb -SheetName "Sheet1" -Column "C" -AsJson
 
 **Calculation controls:**
 ```powershell
-Set-ExcelPerformanceMode -WorkbookPath $wb -Mode "manual" -AsJson
+Set-ExcelPerformanceMode -WorkbookPath $wb -Calculation Manual -AsJson
 Invoke-ExcelCalculate -WorkbookPath $wb -SheetName "Sheet1" -AsJson
-Invoke-ExcelFunction -WorkbookPath $wb -FunctionName "SUM" -Args @(1,2,3) -AsJson
+Invoke-ExcelFunction -WorkbookPath $wb -FunctionName "SUM" -Arguments @(1,2,3) -AsJson
 Invoke-ExcelEvaluate -WorkbookPath $wb -SheetName "Sheet1" -Expression "A1+B1" -AsJson
 ```
 
@@ -296,8 +292,8 @@ Invoke-ExcelMacro -WorkbookPath $wb -MacroName "MyMacro" -AsJson
 
 **Chart and pivot enhancements:**
 ```powershell
-Set-ExcelChartSeries -WorkbookPath $wb -SheetName "Sheet1" -ChartName "Chart 1" -SeriesIndex 1 -ValuesRange "B2:B10" -AsJson
-Set-ExcelPivotField -WorkbookPath $wb -SheetName "PivotSheet" -PivotTableName "SalesPivot" -FieldName "Region" -Orientation "row" -AsJson
+Set-ExcelChartSeries -WorkbookPath $wb -SheetName "Sheet1" -ChartName "Chart 1" -SeriesIndex 1 -Values "B2:B10" -AsJson
+Set-ExcelPivotField -WorkbookPath $wb -SheetName "PivotSheet" -PivotTableName "SalesPivot" -FieldName "Region" -NumberFormat "$#,##0" -AsJson
 Add-ExcelPivotCalculatedField -WorkbookPath $wb -SheetName "PivotSheet" -PivotTableName "SalesPivot" -Name "Profit" -Formula "=Revenue-Cost" -AsJson
 ```
 
@@ -335,15 +331,17 @@ Add-ExcelThreadedComment -WorkbookPath $wb -SheetName "Sheet1" -Range "A1" -Text
 
 ## Rules
 
-- Always use `-AsJson` when you need to parse or inspect results
-- Call `Close-ExcelWorkbook` when finished to release the COM lock
-- The module manages a single Excel COM session — only one workbook is open at a time
+- Always use `-AsJson` when you need to parse or inspect results; use `Get-Help <CommandName> -Examples` whenever unsure of exact parameters
+- **Save & Verify:** Edit functions do **not** auto-save. After writes, read the modified range back (or check `Get-ExcelWorkbookInfo` → `saved`) and call `Save-ExcelWorkbook -WorkbookPath $wb` explicitly when changes should be kept
+- Call `Close-ExcelWorkbook` when finished to release the COM lock (it refuses to discard unsaved changes unless `-Discard` is passed)
+- ExcelPOSH launches a dedicated Excel instance by default (macros disabled, events off) and keeps multiple workbooks open cleanly — pass `-ReadOnly` on `Open-ExcelWorkbook` for read-only inspection
+- Use `-AsText` on `Set-ExcelRange` when writing identifiers with leading zeros (ZIP codes, station numbers, MRNs) or date-like strings
 - Colors use hex strings: "#FF0000" for red, "#4472C4" for blue, "#FFFFFF" for white
-- Set-ExcelRange with 2D arrays: @(@(val,val),@(val,val)) — outer = rows, inner = columns
+- Set-ExcelRange with 2D arrays: `@(@(val,val),@(val,val))` — outer = rows, inner = columns (must be rectangular)
 - Number formats use Excel format strings: "#,##0.00", "0%", "mm/dd/yyyy", "@" for text
-- Table operations use ListObject names. Use Get-ExcelTable to discover names.
-- Remove-ExcelWorksheet requires `-Confirm:$true`
-- Set-ExcelColumnWidth with `-Width 0` auto-fits the column
+- Table operations use ListObject names. Use `Get-ExcelTable` to discover names.
+- `Remove-ExcelWorksheet` supports `-WhatIf` and requires `-Confirm:$true` (or `-Confirm:$false` when explicitly confirmed)
+- `Set-ExcelColumnWidth` with `-Width 0` auto-fits the column
 
 ## Planning Workflow Guidance
 

@@ -1,4 +1,4 @@
-# Public/WorksheetOps.ps1 — Worksheet management and cell/range operations
+﻿# Public/WorksheetOps.ps1 — Worksheet management and cell/range operations
 
 function Get-ExcelWorksheet {
     <#
@@ -18,7 +18,7 @@ function Get-ExcelWorksheet {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     $sheets = @()
     foreach ($ws in $wb.Worksheets) {
@@ -65,7 +65,7 @@ function New-ExcelWorksheet {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     if ([string]::IsNullOrWhiteSpace($After)) {
         $ws = $wb.Worksheets.Add([System.Reflection.Missing]::Value, $wb.Worksheets.Item($wb.Worksheets.Count))
@@ -98,18 +98,21 @@ function Remove-ExcelWorksheet {
     .EXAMPLE
         Remove-ExcelWorksheet -WorkbookPath "C:\data.xlsx" -SheetName "OldSheet" -Confirm:$true -AsJson
     #>
-    [CmdletBinding(SupportsShouldProcess)]
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High')]
     param(
         [Parameter(Mandatory)][string]$WorkbookPath,
         [Parameter(Mandatory)][string]$SheetName,
         [switch]$AsJson
     )
 
-    $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     if ($wb.Worksheets.Count -le 1) {
         throw "Cannot delete the only worksheet in the workbook."
+    }
+
+    if (-not $PSCmdlet.ShouldProcess("$SheetName in $WorkbookPath", 'Delete worksheet')) {
+        return
     }
 
     $ws = $wb.Worksheets.Item($SheetName)
@@ -146,7 +149,7 @@ function Rename-ExcelWorksheet {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $ws.Name = $NewName
 
@@ -185,7 +188,7 @@ function Copy-ExcelWorksheet {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     if ([string]::IsNullOrWhiteSpace($After)) {
@@ -236,7 +239,7 @@ function Move-ExcelWorksheet {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     if (-not [string]::IsNullOrWhiteSpace($Before)) {
@@ -275,47 +278,71 @@ function Get-ExcelRange {
         [Parameter(Mandatory)][string]$WorkbookPath,
         [Parameter(Mandatory)][string]$SheetName,
         [Parameter(Mandatory)][string]$Range,
+        [int]$MaxRows = 200,
         [switch]$AsJson
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
+    # Clip huge whole-column / whole-row selections to UsedRange to prevent OOM
+    if ($rng.Rows.Count -gt 10000 -or $rng.Columns.Count -gt 1000) {
+        $clipped = $app.Intersect($rng, $ws.UsedRange)
+        if ($null -eq $clipped) {
+            return Format-ExcelOutput -Data @{
+                status  = 'ok'
+                range   = $rng.Address($false, $false)
+                rows    = 0
+                columns = 0
+                data    = @()
+            } -AsJson:$AsJson
+        }
+        $rng = $clipped
+    }
+
+    $totalRows = $rng.Rows.Count
+    $cols      = $rng.Columns.Count
+    $truncated = $false
+    if ($MaxRows -gt 0 -and $totalRows -gt $MaxRows) {
+        $rng       = $rng.Resize($MaxRows, $cols)
+        $truncated = $true
+    }
+
     $rows = $rng.Rows.Count
-    $cols = $rng.Columns.Count
     $addr = $rng.Address($false, $false)
 
-    # Single cell
+    # Single cell (use .Value so dates return DateTime instead of serial numbers)
     if ($rows -eq 1 -and $cols -eq 1) {
+        $cellVal = try { $rng.Value() } catch { $rng.Value2 }
         $result = @{
             status  = 'ok'
             range   = $addr
-            value   = (ConvertTo-ExcelSafeValue $rng.Value2)
+            value   = (ConvertTo-ExcelSafeValue $cellVal)
             formula = $rng.Formula
         }
-        Format-ExcelOutput -Data $result -AsJson:$AsJson
-        return
+        return Format-ExcelOutput -Data $result -AsJson:$AsJson
     }
 
-    # Multi-cell: Value2 returns a 1-based 2D array for COM
-    $raw = $rng.Value2
-    $data = @()
+    # Multi-cell: .Value() returns a 1-based 2D array with DateTime preserved
+    $raw = try { $rng.Value() } catch { $rng.Value2 }
+    $data = [System.Collections.Generic.List[object]]::new($rows)
     for ($r = 1; $r -le $rows; $r++) {
-        $row = @()
+        $row = [object[]]::new($cols)
         for ($c = 1; $c -le $cols; $c++) {
-            $row += (ConvertTo-ExcelSafeValue $raw[$r, $c])
+            $row[$c - 1] = ConvertTo-ExcelSafeValue $raw[$r, $c]
         }
-        $data += , $row
+        $data.Add($row)
     }
 
     $result = @{
-        status  = 'ok'
-        range   = $addr
-        rows    = $rows
-        columns = $cols
-        data    = $data
+        status    = 'ok'
+        range     = $addr
+        rows      = $rows
+        columns   = $cols
+        truncated = $truncated
+        data      = $data.ToArray()
     }
     Format-ExcelOutput -Data $result -AsJson:$AsJson
 }
@@ -334,6 +361,9 @@ function Set-ExcelRange {
         Value to write. Scalar for single cell, 2D array @(@(1,2),@(3,4)) for range.
     .PARAMETER Formula
         Formula to write (e.g. "=SUM(A1:A10)"). Overrides -Value.
+    .PARAMETER AsText
+        Set NumberFormat to '@' before writing so leading zeros (ZIPs, IDs, MRNs)
+        and date-like strings are preserved verbatim.
     .PARAMETER AsJson
         Return JSON string instead of PSCustomObject.
     .EXAMPLE
@@ -348,21 +378,29 @@ function Set-ExcelRange {
         [Parameter(Mandatory)][string]$Range,
         $Value,
         [string]$Formula,
+        [switch]$AsText,
         [switch]$AsJson
     )
 
-    $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
     if (-not [string]::IsNullOrWhiteSpace($Formula)) {
         $rng.Formula = $Formula
     } elseif ($null -ne $Value) {
+        if ($AsText) {
+            $rng.NumberFormat = '@'
+        }
         if ($Value -is [array] -and $Value.Count -gt 0 -and $Value[0] -is [array]) {
-            # 2D array — convert to COM-compatible 2D array
+            # Validate rectangular 2D array before copying to COM array
             $rows = $Value.Count
             $cols = $Value[0].Count
+            for ($r = 0; $r -lt $rows; $r++) {
+                if (-not ($Value[$r] -is [array]) -or $Value[$r].Count -ne $cols) {
+                    throw "Set-ExcelRange: Jagged 2D array detected at row index $r (expected $cols columns)."
+                }
+            }
             $comArray = [System.Array]::CreateInstance([object], @($rows, $cols))
             for ($r = 0; $r -lt $rows; $r++) {
                 for ($c = 0; $c -lt $cols; $c++) {
@@ -412,7 +450,7 @@ function Clear-ExcelRange {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
@@ -448,7 +486,7 @@ function Get-ExcelUsedRange {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $ur  = $ws.UsedRange
 
@@ -493,13 +531,14 @@ function Find-ExcelValue {
         [Parameter(Mandatory)][string]$SearchText,
         [ValidateSet('values','formulas','comments')]
         [string]$LookIn = 'values',
+        [ValidateSet('part','whole')]
+        [string]$LookAt = 'part',
         [switch]$MatchCase,
         [int]$MaxResults = 50,
         [switch]$AsJson
     )
 
-    $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
 
     # xlValues=-4163, xlFormulas=-4123, xlComments=-4144
@@ -508,23 +547,26 @@ function Find-ExcelValue {
         'formulas' { -4123 }
         'comments' { -4144 }
     }
+    # xlWhole=1, xlPart=2 (explicit so persisted Find dialog state never leaks in)
+    $lookAtConst = if ($LookAt -eq 'whole') { 1 } else { 2 }
 
-    $matches = @()
+    $foundList = [System.Collections.Generic.List[object]]::new()
     $found = $ws.Cells.Find($SearchText, [System.Reflection.Missing]::Value,
-        $lookInConst, [System.Reflection.Missing]::Value,
+        $lookInConst, $lookAtConst,
         [System.Reflection.Missing]::Value, [System.Reflection.Missing]::Value,
         $MatchCase.IsPresent)
 
     if ($null -ne $found) {
         $firstAddr = $found.Address($false, $false)
         do {
-            $matches += @{
+            $cellVal = try { $found.Value() } catch { $found.Value2 }
+            $foundList.Add(@{
                 address = $found.Address($false, $false)
-                value   = (ConvertTo-ExcelSafeValue $found.Value2)
+                value   = (ConvertTo-ExcelSafeValue $cellVal)
                 row     = $found.Row
                 column  = $found.Column
-            }
-            if ($matches.Count -ge $MaxResults) { break }
+            })
+            if ($foundList.Count -ge $MaxResults) { break }
             $found = $ws.Cells.FindNext($found)
         } while ($null -ne $found -and $found.Address($false, $false) -ne $firstAddr)
     }
@@ -533,8 +575,8 @@ function Find-ExcelValue {
         status     = 'ok'
         searchText = $SearchText
         sheet      = $SheetName
-        matchCount = $matches.Count
-        matches    = $matches
+        matchCount = $foundList.Count
+        matches    = $foundList.ToArray()
     }
     Format-ExcelOutput -Data $result -AsJson:$AsJson
 }
@@ -560,7 +602,7 @@ function Get-ExcelNamedRange {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     $names = @()
     foreach ($n in $wb.Names) {
@@ -611,7 +653,7 @@ function New-ExcelNamedRange {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $ws  = $wb.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
@@ -646,7 +688,7 @@ function Remove-ExcelNamedRange {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
     $wb.Names.Item($Name).Delete()
 
     $result = @{
@@ -678,7 +720,7 @@ function Get-ExcelSpecialCells {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
 
     $rng = if ([string]::IsNullOrWhiteSpace($Range)) { $ws.UsedRange } else { $ws.Range($Range) }
 
@@ -725,7 +767,7 @@ function Set-ExcelSheetTab {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
 
     if ([string]::IsNullOrWhiteSpace($Color)) {
         $ws.Tab.ColorIndex = -4142   # xlColorIndexNone
@@ -775,7 +817,7 @@ function Invoke-ExcelAutoFill {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $src = $ws.Range($SourceRange)
     $dst = $ws.Range($DestinationRange)
 
@@ -820,7 +862,7 @@ function Set-ExcelFormula2 {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
     $rng.Formula2 = $Formula
@@ -861,7 +903,7 @@ function Get-ExcelFormulaDependencies {
     )
 
     $app  = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws   = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws   = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $cell = $ws.Range($Range)
 
     $addresses = @()
@@ -919,7 +961,7 @@ function Convert-ExcelToLinkedDataType {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $rng = $ws.Range($Range)
 
     try {
@@ -973,7 +1015,7 @@ function Add-ExcelScenario {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
 
     try {
         if ([string]::IsNullOrWhiteSpace($Comment)) {
@@ -1016,7 +1058,7 @@ function Get-ExcelScenario {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws  = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
 
     $scenarios = @()
     foreach ($s in $ws.Scenarios()) {

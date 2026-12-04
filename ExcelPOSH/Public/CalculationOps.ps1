@@ -1,4 +1,4 @@
-# Public/CalculationOps.ps1 — Performance controls, calculation, formula evaluation
+﻿# Public/CalculationOps.ps1 — Performance controls, calculation, formula evaluation
 
 function Set-ExcelPerformanceMode {
     <#
@@ -90,7 +90,7 @@ function Invoke-ExcelCalculate {
         $app.CalculateFull()
         $scope = 'full'
     } elseif (-not [string]::IsNullOrWhiteSpace($SheetName)) {
-        $ws = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+        $ws = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
         $ws.Calculate()
         $scope = "sheet:$SheetName"
     } else {
@@ -135,7 +135,7 @@ function Invoke-ExcelFunction {
     )
 
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $wb  = $app.ActiveWorkbook
+    $wb  = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath
 
     # Default worksheet for bare range refs
     $defaultWs = if (-not [string]::IsNullOrWhiteSpace($SheetName)) {
@@ -207,7 +207,7 @@ function Invoke-ExcelEvaluate {
     $app = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
 
     if (-not [string]::IsNullOrWhiteSpace($SheetName)) {
-        $ws     = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+        $ws     = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
         $result = $ws.Evaluate($Expression)
     } else {
         $result = $app.Evaluate($Expression)
@@ -268,7 +268,7 @@ function Invoke-ExcelGoalSeek {
     )
 
     $app      = Connect-ExcelWorkbook -WorkbookPath $WorkbookPath
-    $ws       = $app.ActiveWorkbook.Worksheets.Item($SheetName)
+    $ws       = Get-ExcelWorkbookObject -WorkbookPath $WorkbookPath.Worksheets.Item($SheetName)
     $target   = $ws.Range($TargetCell)
     $changing = $ws.Range($ChangingCell)
 

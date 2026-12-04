@@ -1,4 +1,4 @@
-@{
+﻿@{
     RootModule        = 'ExcelPOSH.psm1'
     ModuleVersion     = '4.1.0'
     GUID              = 'b2c3d4e5-f6a7-8901-bcde-f23456789012'
